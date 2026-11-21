@@ -165,7 +165,6 @@ class CameraSource(context: Context, private val config: () -> Config) {
         try {
             val cfg = config()
             val size = pickSize(id, cfg)
-            streamSize = size
             val imageReader = ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, 2)
             imageReader.setOnImageAvailableListener({ r ->
                 val image = r.acquireLatestImage() ?: return@setOnImageAvailableListener
@@ -185,6 +184,7 @@ class CameraSource(context: Context, private val config: () -> Config) {
                     return
                 }
                 reader = imageReader
+                streamSize = size
                 framesSinceOpen = 0
                 _frames.value = null
             }
@@ -267,6 +267,7 @@ class CameraSource(context: Context, private val config: () -> Config) {
         session = null
         device = null
         reader = null
+        streamSize = null
         opening = false
         _frames.value = null
     }
