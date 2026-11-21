@@ -100,8 +100,7 @@ class CameraHttpServer(private val source: CameraSource, port: Int) {
 
                 post("/enabled") {
                     val body = parseBody(call.receiveText()) ?: return@post badRequest(call)
-                    if (!body.has("enabled")) return@post badRequest(call)
-                    val enabled = body.optBoolean("enabled")
+                    val enabled = body.opt("enabled") as? Boolean ?: return@post badRequest(call)
                     ConfigStore.update { it.copy(enabled = enabled) }
                     call.respondText(status().toString(), ContentType.Application.Json)
                 }
