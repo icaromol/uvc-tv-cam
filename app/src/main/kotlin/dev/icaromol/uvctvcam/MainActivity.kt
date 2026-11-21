@@ -23,6 +23,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ConfigStore.init(this)
         text = TextView(this).apply {
             textSize = 28f
             gravity = Gravity.CENTER
@@ -57,7 +58,7 @@ class MainActivity : Activity() {
 
     private fun render(): String {
         val status = CameraService.current?.statusLine() ?: "service not running"
-        return "UVC TV Cam\nhttp://${localIp()}:${Config().port}/snapshot.jpg\n\n$status"
+        return "UVC TV Cam\nhttp://${localIp()}:${ConfigStore.config.value.port}/snapshot.jpg\n\n$status"
     }
 
     private fun localIp(): String =

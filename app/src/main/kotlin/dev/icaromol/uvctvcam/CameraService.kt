@@ -11,6 +11,14 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -18,7 +26,7 @@ import java.net.ServerSocket
 class CameraService : Service() {
     private var source: CameraSource? = null
     private var server: CameraHttpServer? = null
-    private val config = Config()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val main = Handler(Looper.getMainLooper())
 
     override fun onCreate() {
@@ -34,7 +42,16 @@ class CameraService : Service() {
             .build()
         startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
 
-        source = CameraSource(this) { config }
+        ConfigStore.init(this)
+        val cameraSource = CameraSource(this) { ConfigStore.config.value }
+        source = cameraSource
+        scope.launch {
+            ConfigStore.config
+                .map { Triple(it.enabled, "${it.width}x${it.height}", it.fps) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { cameraSource.restart() }
+        }
         startServer()
         current = this
     }
@@ -46,12 +63,12 @@ class CameraService : Service() {
     private fun startServer() {
         val src = source ?: return
         if (!portIsFree()) {
-            lastError = "port ${config.port} in use"
+            lastError = "port ${ConfigStore.config.value.port} in use"
             Log.e(TAG, lastError!!)
             main.postDelayed(::startServer, SERVER_RETRY_MS)
             return
         }
-        server = CameraHttpServer(src, config).also { it.start() }
+        server = CameraHttpServer(src, ConfigStore.config.value.port).also { it.start() }
         lastError = null
     }
 
@@ -59,7 +76,7 @@ class CameraService : Service() {
     private fun portIsFree(): Boolean = try {
         ServerSocket().use {
             it.reuseAddress = true
-            it.bind(InetSocketAddress(config.port))
+            it.bind(InetSocketAddress(ConfigStore.config.value.port))
         }
         true
     } catch (e: IOException) {
@@ -68,6 +85,7 @@ class CameraService : Service() {
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
+        scope.cancel()
         current = null
         server?.stop()
         source?.shutdown()

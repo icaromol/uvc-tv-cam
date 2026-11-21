@@ -39,14 +39,15 @@ class CameraSource(context: Context, private val config: () -> Config) {
 
     private val lock = Any()
     private var clients = 0
+    private var generation = 0
     private var closeJob: Job? = null
     private var retryJob: Job? = null
+    private var watchdogJob: Job? = null
     private var opening = false
     private var device: CameraDevice? = null
     private var session: CameraCaptureSession? = null
     private var reader: ImageReader? = null
     private var framesSinceOpen = 0
-    private var watchdogJob: Job? = null
 
     @Volatile
     private var lastFrameAt = 0L
@@ -69,7 +70,7 @@ class CameraSource(context: Context, private val config: () -> Config) {
         clients++
         closeJob?.cancel()
         closeJob = null
-        if (device == null && !opening) open()
+        if (device == null && !opening && config().enabled) open()
     }
 
     fun release() = synchronized(lock) {
@@ -93,6 +94,12 @@ class CameraSource(context: Context, private val config: () -> Config) {
         } finally {
             release()
         }
+    }
+
+    /** Applies a changed config: closes the camera, and reopens it if someone is still watching and it is enabled. */
+    fun restart() = synchronized(lock) {
+        close()
+        if (clients > 0 && config().enabled) open()
     }
 
     fun shutdown() {
@@ -121,38 +128,40 @@ class CameraSource(context: Context, private val config: () -> Config) {
 
     private fun open() {
         opening = true
+        val gen = ++generation
         try {
             val id = pickCameraId()
             manager.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     val keep = synchronized(lock) {
                         opening = false
-                        if (clients > 0) {
+                        val ok = gen == generation && clients > 0
+                        if (ok) {
                             device = camera
                             lastFrameAt = SystemClock.elapsedRealtime()
-                            watchdogJob = scope.launch { watchStalls() }
+                            watchdogJob = scope.launch { watchStalls(gen) }
                         }
-                        clients > 0
+                        ok
                     }
-                    if (keep) startSession(camera, id) else camera.close()
+                    if (keep) startSession(camera, id, gen) else camera.close()
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
                     camera.close()
-                    lost("disconnected")
+                    lostIfCurrent(gen, "disconnected")
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
                     camera.close()
-                    lost("error $error")
+                    lostIfCurrent(gen, "error $error")
                 }
             }, handler)
         } catch (e: Exception) {
-            lost("open failed: ${e.message}")
+            lostIfCurrent(gen, "open failed: ${e.message}")
         }
     }
 
-    private fun startSession(camera: CameraDevice, id: String) {
+    private fun startSession(camera: CameraDevice, id: String, gen: Int) {
         try {
             val cfg = config()
             val size = pickSize(id, cfg)
@@ -171,13 +180,21 @@ class CameraSource(context: Context, private val config: () -> Config) {
                 }
             }, handler)
             synchronized(lock) {
+                if (gen != generation) {
+                    imageReader.close()
+                    return
+                }
                 reader = imageReader
                 framesSinceOpen = 0
                 _frames.value = null
             }
             val callback = object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(s: CameraCaptureSession) {
-                    synchronized(lock) { session = s }
+                    val current = synchronized(lock) { (gen == generation).also { if (it) session = s } }
+                    if (!current) {
+                        s.close()
+                        return
+                    }
                     try {
                         val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                             addTarget(imageReader.surface)
@@ -187,11 +204,11 @@ class CameraSource(context: Context, private val config: () -> Config) {
                         lastError = null
                         Log.i(TAG, "streaming ${size.width}x${size.height}")
                     } catch (e: Exception) {
-                        lost("request failed: ${e.message}")
+                        lostIfCurrent(gen, "request failed: ${e.message}")
                     }
                 }
 
-                override fun onConfigureFailed(s: CameraCaptureSession) = lost("configure failed")
+                override fun onConfigureFailed(s: CameraCaptureSession) = lostIfCurrent(gen, "configure failed")
             }
             camera.createCaptureSession(
                 SessionConfiguration(
@@ -202,40 +219,44 @@ class CameraSource(context: Context, private val config: () -> Config) {
                 ),
             )
         } catch (e: Exception) {
-            lost("session failed: ${e.message}")
+            lostIfCurrent(gen, "session failed: ${e.message}")
         }
     }
 
-    private suspend fun watchStalls() {
+    private suspend fun watchStalls(gen: Int) {
         while (true) {
             delay(STALL_CHECK_MS)
             val stalled = synchronized(lock) {
-                device != null && clients > 0 &&
+                gen == generation && device != null && clients > 0 &&
                     SystemClock.elapsedRealtime() - lastFrameAt > STALL_MS
             }
             if (stalled) {
-                lost("stalled: no frames for ${STALL_MS / 1000}s")
+                lostIfCurrent(gen, "stalled: no frames for ${STALL_MS / 1000}s")
                 return
             }
+            if (synchronized(lock) { gen != generation }) return
         }
     }
 
-    private fun lost(reason: String) {
-        Log.w(TAG, "camera lost: $reason")
-        lastError = reason
+    private fun lostIfCurrent(gen: Int, reason: String) {
         synchronized(lock) {
+            if (gen != generation) return
+            Log.w(TAG, "camera lost: $reason")
+            lastError = reason
             close()
-            if (clients > 0) {
-                retryJob?.cancel()
+            if (clients > 0 && config().enabled) {
                 retryJob = scope.launch {
                     delay(RETRY_DELAY_MS)
-                    synchronized(lock) { if (clients > 0 && device == null && !opening) open() }
+                    synchronized(lock) {
+                        if (clients > 0 && device == null && !opening && config().enabled) open()
+                    }
                 }
             }
         }
     }
 
     private fun close() {
+        generation++
         retryJob?.cancel()
         retryJob = null
         watchdogJob?.cancel()
