@@ -62,21 +62,36 @@ class CameraService : Service() {
 
     private fun startServer() {
         val src = source ?: return
-        if (!portIsFree()) {
-            lastError = "port ${ConfigStore.config.value.port} in use"
-            Log.e(TAG, lastError!!)
-            main.postDelayed(::startServer, SERVER_RETRY_MS)
-            return
+        val port = ConfigStore.config.value.port
+        val error = try {
+            if (portIsFree(port)) {
+                val s = CameraHttpServer(src, port)
+                try {
+                    s.start()
+                } catch (e: Exception) {
+                    runCatching { s.stop() }
+                    throw e
+                }
+                server = s
+                null
+            } else {
+                "port $port in use"
+            }
+        } catch (e: Exception) {
+            "server start failed: ${e.message}"
         }
-        server = CameraHttpServer(src, ConfigStore.config.value.port).also { it.start() }
-        lastError = null
+        lastError = error
+        if (error != null) {
+            Log.e(TAG, error)
+            main.postDelayed(::startServer, SERVER_RETRY_MS)
+        }
     }
 
     // Ktor CIO reports a bind failure from a worker coroutine and kills the process, so check first.
-    private fun portIsFree(): Boolean = try {
+    private fun portIsFree(port: Int): Boolean = try {
         ServerSocket().use {
             it.reuseAddress = true
-            it.bind(InetSocketAddress(ConfigStore.config.value.port))
+            it.bind(InetSocketAddress(port))
         }
         true
     } catch (e: IOException) {
