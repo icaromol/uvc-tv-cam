@@ -45,7 +45,7 @@ A port change needs a restart of the app (`am force-stop`, then open it).
 ## Home Assistant
 
 - MJPEG IP Camera integration: MJPEG URL `http://<tv>:8080/stream.mjpg`, still image URL `http://<tv>:8080/snapshot.jpg`, the same username/password.
-- On/off: a REST command posting to `/enabled` plus a REST sensor on `/status` and a template switch (see `packages/tv_camera.yaml` in the home-server repo).
+- On/off: a REST command posting to `/enabled` plus a REST binary_sensor on `/status` and a template switch (see `docs/home-assistant/packages/tv_camera.yaml` in the home-server repo).
 - HA's MJPEG camera does not check the HTTP status of the still image: while disabled, `camera_proxy` returns 200 with the body `disabled`.
 
 ## How it stays alive on this TV

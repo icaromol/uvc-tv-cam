@@ -2,7 +2,7 @@
 
 > For the next agent. Written 2026-11-21 (plan approved by the user the same day). **Talk to the user (Ícaro) in Brazilian Portuguese, short and direct; write code/docs in English.** Light tests only ([memory: prefers-light-fast-tests]). Model split: this plan was made on Opus; **execute on Sonnet** (user's rule).
 
-> **Status (2026-11-21): DONE (layers 0-5).** Layer 0 done on the real TV. Snapshot works (a) in front, (b) after Home, (c) with YouTube in front, (d) after reboot via `BootReceiver`. `tguard` still kills the process (`adj 50/200`, `tguard-kill`) but the system restarts the service in ~4 s (`START_STICKY` + `APP_AUTO_START allow`). `cmd deviceidle whitelist +<pkg>` added to `scripts/install.sh`. Layer 1 done: `/stream.mjpg` (multipart, per-client fps cap), `/status`, on-demand open with 12 settle frames (3 left the first snapshot overexposed), `System.gc()` after the camera closes. Measured on the TV: streaming ~7.5 fps effective at 720p (~1.4 MB/s per client), CPU 11-26% of one core, private dirty ~18 MB idle / ~23 MB streaming. Total PSS swings 24-63 MB only because of reclaimable clean file pages (apk/so/oat mmaps), so private dirty is the number to watch. Layer 2: `kill`/`am crash` mid-stream restarts in 1-2 s; Ktor CIO reports a bind failure from a worker coroutine and kills the process, so the service checks the port first and retries every 5 s; a watchdog reopens the camera after 6 s without frames. Not tested: physical USB unplug/replug and a camera held by another app. Layer 3: basic auth, `/enabled`, `/settings`, config over `am broadcast` (receiver guarded by `DUMP`). Layer 4: HA entities live (see home-server `HANDOFF-TV.md`). Layer 5: regression passed before and after a reboot; streaming PSS ~23 MB.
+> **Status (2026-11-21): DONE (layers 0-5).** Layer 0 done on the real TV. Snapshot works (a) in front, (b) after Home, (c) with YouTube in front, (d) after reboot via `BootReceiver`. `tguard` still kills the process (`adj 50/200`, `tguard-kill`) but the system restarts the service in ~4 s (`START_STICKY` + `APP_AUTO_START allow`). `cmd deviceidle whitelist +<pkg>` added to `scripts/install.sh`. Layer 1 done: `/stream.mjpg` (multipart, per-client fps cap), `/status`, on-demand open with 12 settle frames (3 left the first snapshot overexposed), `System.gc()` after the camera closes. Measured on the TV: streaming ~7.5 fps effective at 720p (~1.4 MB/s per client), CPU 11-26% of one core, private dirty ~18 MB idle / ~23 MB streaming. Total PSS swings 24-63 MB only because of reclaimable clean file pages (apk/so/oat mmaps), so private dirty is the number to watch. Layer 2: `kill`/`am crash` mid-stream restarts in 1-2 s; Ktor CIO reports a bind failure from a worker coroutine and kills the process, so the service checks the port first and retries every 5 s; a watchdog reopens the camera after 6 s without frames. Not tested: physical USB unplug/replug and a camera held by another app. Layer 3: basic auth, `/enabled`, `/settings`, config over `am broadcast` (receiver guarded by `DUMP`). Layer 4: HA entities live (see home-server `docs/home-assistant/HANDOFF-TV.md`). Layer 5: regression passed before and after a reboot; streaming PSS ~23 MB.
 
 ## Goal
 
@@ -12,7 +12,7 @@ User's decisions: new **private** repo **`icaromol/uvc-tv-cam`** in a new folder
 
 ## Why our own app
 
-- Kiosk Satellite worked but is too heavy (~110–160 MB PSS) and got QuickBars killed ([`HANDOFF-TV.md`](HANDOFF-TV.md)). It was installed, then **uninstalled again** on 2026-11-21.
+- Kiosk Satellite worked but is too heavy (~110–160 MB PSS) and got QuickBars killed (home-server `docs/home-assistant/HANDOFF-TV.md`). It was installed, then **uninstalled again** on 2026-11-21.
 - Direct access is impossible: `/dev/video0` is `system:camera 0660`, the ADB shell (uid 2000) isn't in group `camera`, no root.
 - QuickBars has no camera feature. IP Webcam is "not compatible" in the TV's Play Store.
 
@@ -33,8 +33,8 @@ User's decisions: new **private** repo **`icaromol/uvc-tv-cam`** in a new folder
 - **MJPEG over HTTP.** HA's core **MJPEG IP Camera** integration (config flow, basic auth, separate still URL) consumes it, no add-on. H.264/RTSP only if MJPEG proves too heavy (720p at 10 fps ≈ 1 MB/s, only while watched).
 - **Camera opens on demand:** no client → camera closed (no RAM/CPU, LED off). First `/stream.mjpg` or `/snapshot.jpg` opens it; it closes ~10 s after the last client.
 - Pieces (one module, small classes):
-  - `CameraSource`: Camera2 on id 100, `ImageReader` JPEG at the configured size, target FPS range, keeps only the latest frame (`StateFlow<ByteArray?>`), ref-counted open/close, retry on `onDisconnected`/errors (USB replug).
-  - `HttpServer`: **Ktor server, CIO engine**. `GET /stream.mjpg` (multipart/x-mixed-replace, per-client fps cap), `GET /snapshot.jpg` (waits for the 3rd frame so exposure settles), `GET /status` (JSON: enabled, clients, size, fps, uptime, PSS), `POST /enabled` `{on|off}`, `POST /settings` `{size,fps}`. Basic auth on everything. Disabled → camera closed, 503.
+  - `CameraSource`: Camera2 on id 100, `ImageReader` JPEG at the configured size, target FPS range, keeps only the latest frame (`StateFlow<Frame?>`), ref-counted open/close, retry on `onDisconnected`/errors (USB replug).
+  - `CameraHttpServer`: **Ktor server, CIO engine**. `GET /stream.mjpg` (multipart/x-mixed-replace, per-client fps cap), `GET /snapshot.jpg` (waits for 12 frames so exposure settles), `GET /status` (JSON, fields listed in the README endpoint table), `POST /enabled` `{"enabled": true|false}`, `POST /settings` `{size,fps}`. Basic auth on everything. Disabled → camera closed, 503.
   - `CameraService`: foreground service `foregroundServiceType="camera"`, owns server + source, `START_STICKY`.
   - `MainActivity`: Leanback-launchable status screen (URL, enabled, last error), and the trampoline that starts the service **while the app is visible** (Android 11 *while-in-use* rule blocks camera access for an FGS started from the background).
   - `BootReceiver`: `BOOT_COMPLETED` → launch `MainActivity` (allowed after `appops set <pkg> SYSTEM_ALERT_WINDOW allow`), which starts the service and finishes.
@@ -57,8 +57,8 @@ User's decisions: new **private** repo **`icaromol/uvc-tv-cam`** in a new folder
 3. **Auth + enabled + settings** endpoints; config via ADB.
 4. **Home Assistant (home-server repo):**
    - MJPEG integration through the config-flow API: `mjpeg_url http://192.168.18.151:8080/stream.mjpg`, `still_image_url …/snapshot.jpg`, basic auth from `.env` `TVCAM_USER` / `TVCAM_PASS` → rename to **`camera.tv_sala_camera`**, area Sala de estar.
-   - On/off: **`switch.tv_sala_camera_enabled`** (on = camera on). Copy the pattern of [`packages/cameras.yaml`](packages/cameras.yaml) (rest_command + rest binary_sensor + template switch), as `packages/tv_camera.yaml`, copied to `/homeassistant/packages/` over SSH (`ssh -i ~/.ssh/ha_hp_ed25519 hassio@192.168.18.147`, `sudo`; secrets in `/homeassistant/secrets.yaml`, back it up first; run `POST /api/config/core/check_config` before restarting HA).
-   - The dashboard already expects these ids: `tools/build-dashboard.py` has the `TV da Sala` entry in `CAMERAS` and `camera.tv_sala_camera → switch.tv_sala_camera_enabled` in `POWER`, so after the entities exist just run `build-dashboard.py` + `push-dashboard.mjs`. Also add `switch.tv_sala_camera_enabled` to `script.cameras_ligar_todas` / `cameras_desligar_todas` ([`automations/cameras/local.yaml`](automations/cameras/local.yaml)) and re-upload them.
+   - On/off: **`switch.tv_sala_camera_enabled`** (on = camera on). Copy the pattern of `docs/home-assistant/packages/cameras.yaml` (rest_command + rest binary_sensor + template switch), as `packages/tv_camera.yaml`, copied to `/homeassistant/packages/` over SSH (`ssh -i ~/.ssh/ha_hp_ed25519 hassio@192.168.18.147`, `sudo`; secrets in `/homeassistant/secrets.yaml`, back it up first; run `POST /api/config/core/check_config` before restarting HA).
+   - The dashboard already expects these ids: `tools/build-dashboard.py` has the `TV da Sala` entry in `CAMERAS` and `camera.tv_sala_camera → switch.tv_sala_camera_enabled` in `POWER`, so after the entities exist just run `build-dashboard.py` + `push-dashboard.mjs`. Also add `switch.tv_sala_camera_enabled` to `script.cameras_ligar_todas` / `cameras_desligar_todas` (`docs/home-assistant/automations/cameras/local.yaml`) and re-upload them.
 5. **Regression on the TV (must pass):** Home → Spotify → YouTube → Home with a QuickBars banner + button working **and** the camera stream alive; then the same after a TV reboot.
 
 ## Lessons from the other cameras (2026-11-21)
@@ -69,7 +69,7 @@ User's decisions: new **private** repo **`icaromol/uvc-tv-cam`** in a new folder
 ## Docs to update when done
 
 - New repo: `README.md`, `docs/DEVICE.md`, `docs/PLAN.md`.
-- home-server: `HANDOFF-TV.md` (camera via `uvc-tv-cam`, Kiosk stays removed, `com.tcl.guard` state + undo), [`cameras/README.md`](cameras/README.md) table, house inventory (`docs/house/README.md`).
+- home-server: `HANDOFF-TV.md` (camera via `uvc-tv-cam`, Kiosk stays removed, `com.tcl.guard` state + undo), `docs/home-assistant/cameras/README.md` table, house inventory (`docs/house/README.md`).
 - Commit in home-server only your own paths (`git commit -- <paths>`; other sessions share the worktree).
 
 ## Done when
