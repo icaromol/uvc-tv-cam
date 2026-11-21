@@ -12,6 +12,7 @@ import android.hardware.camera2.params.SessionConfiguration
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.util.Log
 import android.util.Range
 import android.util.Size
@@ -45,6 +46,10 @@ class CameraSource(context: Context, private val config: () -> Config) {
     private var session: CameraCaptureSession? = null
     private var reader: ImageReader? = null
     private var framesSinceOpen = 0
+    private var watchdogJob: Job? = null
+
+    @Volatile
+    private var lastFrameAt = 0L
 
     private val _frames = MutableStateFlow<Frame?>(null)
     val frames: StateFlow<Frame?> = _frames
@@ -122,7 +127,11 @@ class CameraSource(context: Context, private val config: () -> Config) {
                 override fun onOpened(camera: CameraDevice) {
                     val keep = synchronized(lock) {
                         opening = false
-                        if (clients > 0) device = camera
+                        if (clients > 0) {
+                            device = camera
+                            lastFrameAt = SystemClock.elapsedRealtime()
+                            watchdogJob = scope.launch { watchStalls() }
+                        }
                         clients > 0
                     }
                     if (keep) startSession(camera, id) else camera.close()
@@ -155,6 +164,7 @@ class CameraSource(context: Context, private val config: () -> Config) {
                     val buffer = image.planes[0].buffer
                     val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
                     framesSinceOpen++
+                    lastFrameAt = SystemClock.elapsedRealtime()
                     _frames.value = Frame(framesSinceOpen, bytes)
                 } finally {
                     image.close()
@@ -196,6 +206,20 @@ class CameraSource(context: Context, private val config: () -> Config) {
         }
     }
 
+    private suspend fun watchStalls() {
+        while (true) {
+            delay(STALL_CHECK_MS)
+            val stalled = synchronized(lock) {
+                device != null && clients > 0 &&
+                    SystemClock.elapsedRealtime() - lastFrameAt > STALL_MS
+            }
+            if (stalled) {
+                lost("stalled: no frames for ${STALL_MS / 1000}s")
+                return
+            }
+        }
+    }
+
     private fun lost(reason: String) {
         Log.w(TAG, "camera lost: $reason")
         lastError = reason
@@ -214,6 +238,8 @@ class CameraSource(context: Context, private val config: () -> Config) {
     private fun close() {
         retryJob?.cancel()
         retryJob = null
+        watchdogJob?.cancel()
+        watchdogJob = null
         runCatching { session?.close() }
         runCatching { device?.close() }
         runCatching { reader?.close() }
@@ -230,5 +256,7 @@ class CameraSource(context: Context, private val config: () -> Config) {
         private const val RETRY_DELAY_MS = 2_000L
         private const val SNAPSHOT_TIMEOUT_MS = 8_000L
         private const val SETTLE_FRAMES = 12
+        private const val STALL_MS = 6_000L
+        private const val STALL_CHECK_MS = 2_000L
     }
 }

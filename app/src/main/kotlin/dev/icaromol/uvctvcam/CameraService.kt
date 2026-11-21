@@ -7,12 +7,19 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.ServerSocket
 
 class CameraService : Service() {
     private var source: CameraSource? = null
     private var server: CameraHttpServer? = null
+    private val config = Config()
+    private val main = Handler(Looper.getMainLooper())
 
     override fun onCreate() {
         super.onCreate()
@@ -27,15 +34,8 @@ class CameraService : Service() {
             .build()
         startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
 
-        val config = Config()
-        val cameraSource = CameraSource(this) { config }
-        source = cameraSource
-        server = CameraHttpServer(cameraSource, config).also {
-            runCatching { it.start() }.onFailure { e ->
-                Log.e(TAG, "server start failed: ${e.message}")
-                lastError = "server start failed: ${e.message}"
-            }
-        }
+        source = CameraSource(this) { config }
+        startServer()
         current = this
     }
 
@@ -43,7 +43,31 @@ class CameraService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun startServer() {
+        val src = source ?: return
+        if (!portIsFree()) {
+            lastError = "port ${config.port} in use"
+            Log.e(TAG, lastError!!)
+            main.postDelayed(::startServer, SERVER_RETRY_MS)
+            return
+        }
+        server = CameraHttpServer(src, config).also { it.start() }
+        lastError = null
+    }
+
+    // Ktor CIO reports a bind failure from a worker coroutine and kills the process, so check first.
+    private fun portIsFree(): Boolean = try {
+        ServerSocket().use {
+            it.reuseAddress = true
+            it.bind(InetSocketAddress(config.port))
+        }
+        true
+    } catch (e: IOException) {
+        false
+    }
+
     override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
         current = null
         server?.stop()
         source?.shutdown()
@@ -61,6 +85,7 @@ class CameraService : Service() {
         private const val TAG = "uvc-service"
         private const val CHANNEL = "camera-server"
         private const val NOTIFICATION_ID = 1
+        private const val SERVER_RETRY_MS = 5_000L
 
         @Volatile
         var current: CameraService? = null
