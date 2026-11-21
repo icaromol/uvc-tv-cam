@@ -3,6 +3,7 @@ package dev.icaromol.uvctvcam
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 
 /** `am broadcast -n dev.icaromol.uvctvcam/.ConfigReceiver -a dev.icaromol.uvctvcam.CONFIG --es user u --es pass p ...` (only the ADB shell holds DUMP). */
 class ConfigReceiver : BroadcastReceiver() {
@@ -10,9 +11,11 @@ class ConfigReceiver : BroadcastReceiver() {
         ConfigStore.init(context)
         val extras = intent.extras ?: return
         val size = Regex("""(\d{2,4})x(\d{2,4})""").matchEntire(extras.getString("size", ""))
+        val port = if (extras.containsKey("port")) extras.getInt("port") else null
+        if (port != null && port !in 1024..65535) Log.w("uvc-config", "ignoring invalid port $port")
         ConfigStore.update {
             it.copy(
-                port = if (extras.containsKey("port")) extras.getInt("port") else it.port,
+                port = port?.takeIf { it in 1024..65535 } ?: it.port,
                 width = size?.groupValues?.get(1)?.toInt() ?: it.width,
                 height = size?.groupValues?.get(2)?.toInt() ?: it.height,
                 fps = if (extras.containsKey("fps")) extras.getInt("fps").coerceIn(1, 30) else it.fps,
