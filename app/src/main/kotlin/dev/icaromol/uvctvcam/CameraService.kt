@@ -30,7 +30,7 @@ class CameraService : Service() {
         val config = Config()
         val cameraSource = CameraSource(this) { config }
         source = cameraSource
-        server = CameraHttpServer(cameraSource, config.port).also {
+        server = CameraHttpServer(cameraSource, config).also {
             runCatching { it.start() }.onFailure { e ->
                 Log.e(TAG, "server start failed: ${e.message}")
                 lastError = "server start failed: ${e.message}"

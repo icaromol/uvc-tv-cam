@@ -53,6 +53,10 @@ class CameraSource(context: Context, private val config: () -> Config) {
     var lastError: String? = null
         private set
 
+    @Volatile
+    var streamSize: Size? = null
+        private set
+
     val isOpen: Boolean get() = synchronized(lock) { device != null }
     val clientCount: Int get() = synchronized(lock) { clients }
 
@@ -68,7 +72,8 @@ class CameraSource(context: Context, private val config: () -> Config) {
         if (clients == 0) {
             closeJob = scope.launch {
                 delay(CLOSE_DELAY_MS)
-                synchronized(lock) { if (clients == 0) close() }
+                val closed = synchronized(lock) { (clients == 0).also { if (it) close() } }
+                if (closed) System.gc()
             }
         }
     }
@@ -142,6 +147,7 @@ class CameraSource(context: Context, private val config: () -> Config) {
         try {
             val cfg = config()
             val size = pickSize(id, cfg)
+            streamSize = size
             val imageReader = ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, 2)
             imageReader.setOnImageAvailableListener({ r ->
                 val image = r.acquireLatestImage() ?: return@setOnImageAvailableListener
@@ -223,6 +229,6 @@ class CameraSource(context: Context, private val config: () -> Config) {
         private const val CLOSE_DELAY_MS = 10_000L
         private const val RETRY_DELAY_MS = 2_000L
         private const val SNAPSHOT_TIMEOUT_MS = 8_000L
-        private const val SETTLE_FRAMES = 3
+        private const val SETTLE_FRAMES = 12
     }
 }
