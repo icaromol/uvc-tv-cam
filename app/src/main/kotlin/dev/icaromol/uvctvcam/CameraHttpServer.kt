@@ -69,11 +69,12 @@ class CameraHttpServer(private val source: CameraSource, port: Int) {
                         call.respondBytesWriter(ContentType.parse("multipart/x-mixed-replace; boundary=$BOUNDARY")) {
                             coroutineScope {
                                 val sender = launch {
-                                    var lastSentAt = 0L
+                                    var nextAt = 0L
                                     source.frames.filterNotNull().collect { frame ->
                                         val now = SystemClock.elapsedRealtime()
-                                        if (now - lastSentAt < 1000L / config.fps) return@collect
-                                        lastSentAt = now
+                                        if (now < nextAt) return@collect
+                                        val interval = 1000L / config.fps
+                                        nextAt = maxOf(nextAt + interval, now - interval)
                                         writeStringUtf8(
                                             "--$BOUNDARY\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.jpeg.size}\r\n\r\n",
                                         )
