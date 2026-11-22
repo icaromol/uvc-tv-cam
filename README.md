@@ -25,7 +25,7 @@ All need basic auth (user/password from `.env`, pushed by `scripts/install.sh`).
 |---|---|
 | `GET /snapshot.jpg` | One JPEG; opens the camera if idle (waits 12 frames so exposure settles) |
 | `GET /stream.mjpg` | `multipart/x-mixed-replace` MJPEG, capped at the configured fps per client |
-| `GET /status` | JSON: `enabled`, `camera_open`, `clients`, `size`, `configured_size`, `fps`, `uptime_s`, `pss_mb`, `last_error` |
+| `GET /status` | JSON: `enabled`, `camera_open`, `clients`, `size`, `configured_size`, `fps`, `uptime_s`, `private_dirty_mb`, `last_error` |
 | `POST /enabled` | `{"enabled": true\|false}`; off closes the camera and makes video endpoints answer 503 |
 | `POST /settings` | `{"size": "1280x720", "fps": 10}` (fps 1-30; the closest supported JPEG size is used), applied immediately |
 

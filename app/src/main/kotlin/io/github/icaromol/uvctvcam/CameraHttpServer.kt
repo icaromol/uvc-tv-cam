@@ -139,7 +139,7 @@ class CameraHttpServer(private val source: CameraSource, port: Int) {
         put("configured_size", "${config.width}x${config.height}")
         put("fps", config.fps)
         put("uptime_s", (SystemClock.elapsedRealtime() - startedAt) / 1000)
-        put("pss_mb", Debug.getPss() / 1024)
+        put("private_dirty_mb", Debug.MemoryInfo().also(Debug::getMemoryInfo).totalPrivateDirty / 1024)
         put("last_error", source.lastError ?: JSONObject.NULL)
     }
 
