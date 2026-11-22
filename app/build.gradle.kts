@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val releaseKeystore = file(System.getenv("UVC_KEYSTORE") ?: "/keystore/release.jks")
+
 android {
     namespace = "io.github.icaromol.uvctvcam"
     compileSdk = 34
@@ -16,8 +18,8 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file(System.getenv("UVC_KEYSTORE") ?: "/keystore/release.jks")
+        if (releaseKeystore.exists()) create("release") {
+            storeFile = releaseKeystore
             storePassword = System.getenv("UVC_KEYSTORE_PASSWORD")
             keyAlias = System.getenv("UVC_KEY_ALIAS")
             keyPassword = System.getenv("UVC_KEYSTORE_PASSWORD")
@@ -26,7 +28,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
         }
     }

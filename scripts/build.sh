@@ -1,21 +1,27 @@
 #!/usr/bin/env bash
-# Build inside Docker (no JDK/SDK on the host). Usage: scripts/build.sh [gradle args]; default task: assembleRelease.
-# Needs .env (UVC_KEYSTORE_PASSWORD, UVC_KEY_ALIAS) and ~/.config/uvc-tv-cam/release.jks.
+# Build inside Docker (no JDK/SDK on the host). Usage: scripts/build.sh [gradle args]; default task: assembleDebug.
+# Building the image downloads the Android command-line tools and accepts the Android SDK License Agreement
+# (https://developer.android.com/studio/terms).
+# Release signing is optional: put release.jks in $UVC_KEYSTORE_DIR (default ~/.config/uvc-tv-cam) and set
+# UVC_KEYSTORE_PASSWORD and UVC_KEY_ALIAS (environment or .env). Without a keystore, assembleRelease
+# produces app-release-unsigned.apk.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 IMAGE=uvc-tv-cam-build
 docker build -q -t "$IMAGE" docker >/dev/null
 
-set -a
-. ./.env
-set +a
+if [ -f .env ]; then set -a; . ./.env; set +a; fi
 
-if [ "$#" -eq 0 ]; then set -- assembleRelease; fi
+KEYSTORE_DIR="${UVC_KEYSTORE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/uvc-tv-cam}"
 
-docker run --rm --user "$(id -u):$(id -g)" \
-  -v "$PWD":/workspace -w /workspace \
-  -v uvc-tv-cam-gradle:/gradle-cache \
-  -v "$HOME/.config/uvc-tv-cam":/keystore:ro \
-  -e UVC_KEYSTORE_PASSWORD -e UVC_KEY_ALIAS \
-  "$IMAGE" ./gradlew --no-daemon "$@"
+if [ "$#" -eq 0 ]; then set -- assembleDebug; fi
+
+args=(--rm --user "$(id -u):$(id -g)"
+  -v "$PWD":/workspace -w /workspace
+  -v uvc-tv-cam-gradle:/gradle-cache)
+if [ -f "$KEYSTORE_DIR/release.jks" ]; then
+  args+=(-v "$KEYSTORE_DIR":/keystore:ro -e UVC_KEYSTORE_PASSWORD -e UVC_KEY_ALIAS)
+fi
+
+docker run "${args[@]}" "$IMAGE" ./gradlew --no-daemon "$@"
