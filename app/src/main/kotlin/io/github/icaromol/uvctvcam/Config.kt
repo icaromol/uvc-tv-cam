@@ -3,6 +3,7 @@ package io.github.icaromol.uvctvcam
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.security.MessageDigest
 import kotlinx.coroutines.flow.StateFlow
 
 data class Config(
@@ -14,6 +15,19 @@ data class Config(
     val password: String = "",
     val enabled: Boolean = true,
 )
+
+val FPS_RANGE = 1..30
+val PORT_RANGE = 1024..65535
+
+private val SIZE_REGEX = Regex("""(\d{2,4})x(\d{2,4})""")
+
+fun parseSize(text: String): Pair<Int, Int>? =
+    SIZE_REGEX.matchEntire(text)?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
+
+fun Config.accepts(user: String, password: String): Boolean =
+    this.user.isNotEmpty() && this.password.isNotEmpty() &&
+        MessageDigest.isEqual(user.toByteArray(), this.user.toByteArray()) &&
+        MessageDigest.isEqual(password.toByteArray(), this.password.toByteArray())
 
 object ConfigStore {
     private lateinit var prefs: SharedPreferences

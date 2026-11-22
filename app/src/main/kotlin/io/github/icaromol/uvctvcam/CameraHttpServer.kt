@@ -22,7 +22,6 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.writeFully
 import io.ktor.utils.io.writeStringUtf8
-import java.security.MessageDigest
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterNotNull
@@ -30,6 +29,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONException
 import org.json.JSONObject
+
+internal fun nextSendAt(nextAt: Long, now: Long, intervalMs: Long) = maxOf(nextAt + intervalMs, now - intervalMs)
 
 class CameraHttpServer(private val source: CameraSource, port: Int) {
     private val startedAt = SystemClock.elapsedRealtime()
@@ -40,10 +41,7 @@ class CameraHttpServer(private val source: CameraSource, port: Int) {
             basic(AUTH) {
                 realm = "uvc-tv-cam"
                 validate { credentials ->
-                    val c = config
-                    val ok = c.user.isNotEmpty() && c.password.isNotEmpty() &&
-                        same(credentials.name, c.user) && same(credentials.password, c.password)
-                    if (ok) UserIdPrincipal(credentials.name) else null
+                    if (config.accepts(credentials.name, credentials.password)) UserIdPrincipal(credentials.name) else null
                 }
             }
         }
@@ -74,7 +72,7 @@ class CameraHttpServer(private val source: CameraSource, port: Int) {
                                         val now = SystemClock.elapsedRealtime()
                                         if (now < nextAt) return@collect
                                         val interval = 1000L / config.fps
-                                        nextAt = maxOf(nextAt + interval, now - interval)
+                                        nextAt = nextSendAt(nextAt, now, interval)
                                         writeStringUtf8(
                                             "--$BOUNDARY\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.jpeg.size}\r\n\r\n",
                                         )
@@ -107,14 +105,14 @@ class CameraHttpServer(private val source: CameraSource, port: Int) {
 
                 post("/settings") {
                     val body = parseBody(call.receiveText()) ?: return@post badRequest(call)
-                    val size = body.optString("size", "")
-                    val match = Regex("""(\d{2,4})x(\d{2,4})""").matchEntire(size)
+                    val sizeText = body.optString("size", "")
+                    val size = parseSize(sizeText)
                     val fps = body.optInt("fps", config.fps)
-                    if ((size.isNotEmpty() && match == null) || fps !in 1..30) return@post badRequest(call)
+                    if ((sizeText.isNotEmpty() && size == null) || fps !in FPS_RANGE) return@post badRequest(call)
                     ConfigStore.update {
                         it.copy(
-                            width = match?.groupValues?.get(1)?.toInt() ?: it.width,
-                            height = match?.groupValues?.get(2)?.toInt() ?: it.height,
+                            width = size?.first ?: it.width,
+                            height = size?.second ?: it.height,
                             fps = fps,
                         )
                     }
@@ -132,8 +130,6 @@ class CameraHttpServer(private val source: CameraSource, port: Int) {
     } catch (e: JSONException) {
         null
     }
-
-    private fun same(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
 
     private fun status() = JSONObject().apply {
         put("enabled", config.enabled)
