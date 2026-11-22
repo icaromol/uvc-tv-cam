@@ -11,7 +11,7 @@ set -a
 set +a
 
 TV="${1:-${TV:-192.168.18.151:5555}}"
-PKG=dev.icaromol.uvctvcam
+PKG=io.github.icaromol.uvctvcam
 APK=app/build/outputs/apk/release/app-release.apk
 ADB=(adb -s "$TV")
 

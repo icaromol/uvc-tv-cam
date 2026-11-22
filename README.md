@@ -36,7 +36,7 @@ The camera opens on the first client and closes 10 s after the last one (LED off
 Stored in SharedPreferences. `scripts/install.sh` sends user/password; to change more (the receiver requires the `DUMP` permission, so only the ADB shell can call it):
 
 ```
-adb shell am broadcast -n dev.icaromol.uvctvcam/.ConfigReceiver -a dev.icaromol.uvctvcam.CONFIG \
+adb shell am broadcast -n io.github.icaromol.uvctvcam/.ConfigReceiver -a io.github.icaromol.uvctvcam.CONFIG \
   --es user U --es pass P --es size 1280x720 --ei fps 10 --ei port 8080 --ez enabled true
 ```
 

@@ -1,11 +1,11 @@
-package dev.icaromol.uvctvcam
+package io.github.icaromol.uvctvcam
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 
-/** `am broadcast -n dev.icaromol.uvctvcam/.ConfigReceiver -a dev.icaromol.uvctvcam.CONFIG --es user u --es pass p ...` (only the ADB shell holds DUMP). */
+/** `am broadcast -n io.github.icaromol.uvctvcam/.ConfigReceiver -a io.github.icaromol.uvctvcam.CONFIG --es user u --es pass p ...` (only the ADB shell holds DUMP). */
 class ConfigReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         ConfigStore.init(context)

@@ -1,4 +1,4 @@
-package dev.icaromol.uvctvcam
+package io.github.icaromol.uvctvcam
 
 import android.app.Notification
 import android.app.NotificationChannel

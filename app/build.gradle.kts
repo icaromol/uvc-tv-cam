@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.icaromol.uvctvcam"
+    namespace = "io.github.icaromol.uvctvcam"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "dev.icaromol.uvctvcam"
+        applicationId = "io.github.icaromol.uvctvcam"
         minSdk = 30
         targetSdk = 34
         versionCode = 1

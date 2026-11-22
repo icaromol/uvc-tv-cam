@@ -1,4 +1,4 @@
-package dev.icaromol.uvctvcam
+package io.github.icaromol.uvctvcam
 
 import android.os.Debug
 import android.os.SystemClock
