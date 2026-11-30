@@ -1,0 +1,74 @@
+name: Bug report
+description: Something does not work as the documentation says it should.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems go through the private advisory form, not here.
+
+        Remove IP addresses and passwords from anything you paste.
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: The release tag, or the commit you ran.
+    validations:
+      required: true
+  - type: input
+    id: device-model
+    attributes:
+      label: Device model
+      description: The TV or box model.
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version
+      description: Output of `getprop ro.build.version.release`.
+    validations:
+      required: true
+  - type: input
+    id: webcam-model
+    attributes:
+      label: Webcam model
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs actual
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: /status output
+      description: The JSON from `GET /status`, with credentials removed.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Output of `adb logcat -d -s uvc-service uvc-camera uvc-config`, with IP addresses and passwords removed.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed IP addresses and passwords.
+          required: true

@@ -1,0 +1,44 @@
+# uvc-tv-cam: on/off switch. Replace TV_IP. Secrets: uvc_tv_cam_user, uvc_tv_cam_pass.
+rest_command:
+  uvc_tv_cam_on:
+    url: "http://TV_IP:8080/enabled"
+    method: post
+    username: !secret uvc_tv_cam_user
+    password: !secret uvc_tv_cam_pass
+    content_type: "application/json"
+    payload: '{"enabled": true}'
+    timeout: 10
+  uvc_tv_cam_off:
+    url: "http://TV_IP:8080/enabled"
+    method: post
+    username: !secret uvc_tv_cam_user
+    password: !secret uvc_tv_cam_pass
+    content_type: "application/json"
+    payload: '{"enabled": false}'
+    timeout: 10
+rest:
+  - resource: "http://TV_IP:8080/status"
+    username: !secret uvc_tv_cam_user
+    password: !secret uvc_tv_cam_pass
+    authentication: basic
+    scan_interval: 30
+    timeout: 10
+    binary_sensor:
+      - name: "TV camera enabled state"
+        unique_id: uvc_tv_cam_enabled_state
+        value_template: "{{ value_json.enabled }}"
+template:
+  - switch:
+      - name: "TV camera"
+        unique_id: uvc_tv_cam_switch
+        icon: mdi:webcam
+        state: "{{ is_state('binary_sensor.tv_camera_enabled_state', 'on') }}"
+        availability: "{{ not is_state('binary_sensor.tv_camera_enabled_state', 'unavailable') }}"
+        turn_on:
+          - action: rest_command.uvc_tv_cam_on
+          - action: homeassistant.update_entity
+            target: {entity_id: binary_sensor.tv_camera_enabled_state}
+        turn_off:
+          - action: rest_command.uvc_tv_cam_off
+          - action: homeassistant.update_entity
+            target: {entity_id: binary_sensor.tv_camera_enabled_state}

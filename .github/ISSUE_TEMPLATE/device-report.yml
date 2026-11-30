@@ -1,0 +1,72 @@
+name: Device report
+description: Report a device you tested. It becomes a file under docs/devices/.
+title: "device: "
+labels: ["device-report", "good first issue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. Remove IP addresses and passwords from anything you paste.
+        See docs/devices/README.md for the full how-to.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Vendor, model, Android version, and `ro.product.manufacturer`.
+    validations:
+      required: true
+  - type: input
+    id: webcam
+    attributes:
+      label: Webcam
+      description: Webcam model and any notes.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility-probe
+    attributes:
+      label: Compatibility probe
+      description: Output of `adb shell pm list features | grep -E 'camera.external|usb.host'`.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - works
+        - partial
+        - does not work
+    validations:
+      required: true
+  - type: textarea
+    id: what-was-tested
+    attributes:
+      label: What was tested
+      description: Snapshot, stream, sizes, autostart after reboot, vendor killer, USB unplug/replug, camera held by another app.
+    validations:
+      required: true
+  - type: textarea
+    id: extra-setup
+    attributes:
+      label: Extra setup
+      description: Vendor commands, each with its undo command.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+  - type: input
+    id: reported-by
+    attributes:
+      label: Reported by
+      description: Your GitHub handle and the date.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed IP addresses and passwords.
+          required: true

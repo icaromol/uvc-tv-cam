@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest a change. It must fit the project's scope.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read the scope in CONTRIBUTING.md before you write code. A feature
+        without an accepted issue is likely to be closed.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that you cannot do now?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I read the scope in CONTRIBUTING.md.
+          required: true
