@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="640" height="360" role="img" aria-label="UVC TV Cam banner">
+  <path fill="#202124" d="M0,0h320v180h-320z"/>
+  <path fill="none" stroke="#8AB4F8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M192.8,37.1A40,40 0 0 1 192.8,82.9M127.2,37.1A40,40 0 0 0 127.2,82.9M204.2,29.0A54,54 0 0 1 204.2,91.0M115.8,29.0A54,54 0 0 0 115.8,91.0"/>
+  <path fill="#8AB4F8" d="M134,60a26,26 0 1 1 52,0a26,26 0 1 1 -52,0z"/>
+  <path fill="#202124" d="M146,60a14,14 0 1 1 28,0a14,14 0 1 1 -28,0z"/>
+  <path fill="#8AB4F8" d="M161.5,55a3.5,3.5 0 1 1 7.0,0a3.5,3.5 0 1 1 -7.0,0z"/>
+  <path fill="none" stroke="#8AB4F8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M64,124v14a7,7 0 0 0 14,0v-14M86,124l7,22l7,-22M121.4,128.6A9,9 0 1 0 121.4,141.4M142,124h14M149,124v22M164,124l7,22l7,-22M211.4,128.6A9,9 0 1 0 211.4,141.4M220,146l7,-22l7,22M223,138h8M242,146v-22l7,12l7,-12v22"/>
+</svg>
