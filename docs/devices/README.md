@@ -29,6 +29,25 @@ No devices are listed yet. See "Add your device" below.
 With no git, open a "Device report" issue instead; the maintainer turns it into a
 file.
 
+## ADB says "unauthorized"
+
+If `adb connect <tv-ip>:5555` fails with `failed to authenticate` and
+`adb devices` shows `unauthorized`, the adb server is probably running with a
+different RSA key than yours (another `HOME` or user, WSL, another computer).
+Restart it from the `HOME` that holds `~/.android/adbkey`, then reconnect:
+
+```
+adb kill-server
+adb start-server
+adb connect <tv-ip>:5555
+```
+
+Accept "Allow USB debugging?" on the TV, and check "Always allow from this
+computer".
+
+If the dialog does not appear, revoke the USB debugging authorizations in
+Developer options and try again, or authorize once over USB (`adb tcpip 5555`).
+
 ## Your vendor needs extra commands?
 
 Add `scripts/vendor/<manufacturer>.sh`, named after
