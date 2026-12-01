@@ -56,7 +56,6 @@
         <ul class="nav-list">
           <li><a href="#why">Why</a></li>
           <li><a href="#quick-start">Quick start</a></li>
-          <li><a href="#security">Security</a></li>
           <li><a href="#compatibility">Compatibility</a></li>
           <li><a class="nav-github" href="https://github.com/icaromol/uvc-tv-cam">GitHub</a></li>
         </ul>
@@ -193,27 +192,13 @@
       </div>
     </section>
 
-    <section class="section" id="security" aria-labelledby="security-title">
+    <section class="section" id="network" aria-labelledby="network-title">
       <div class="wrap">
-        <h2 id="security-title">Security: local network only</h2>
-        <div class="callout" role="note">
-          <h3>Plain HTTP and basic auth</h3>
-          <p>
-            The camera speaks HTTP, not HTTPS. Basic auth sends the username and
-            password in a form that anyone on the same network can capture. The video
-            is not encrypted either.
-          </p>
-          <ul>
-            <li>Keep the camera on a trusted home network.</li>
-            <li>Never forward the port to the internet.</li>
-            <li>Anyone on the network with the password can view the camera.</li>
-            <li>Change the generated password if it is shared too widely.</li>
-          </ul>
-        </div>
-        <p class="section-lede">
-          This is a deliberate trade-off: the target TV has 2 GB of RAM and the goal is
-          the simplest camera that Home Assistant can read. Put a reverse proxy with TLS
-          in front if you need access from outside your network.
+        <h2 id="network-title">Local network only</h2>
+        <p class="section-lede">The camera is available only on your local network.</p>
+        <p class="note">
+          Tip (recommended): put your IoT devices, including this TV, on a separate
+          network with a firewall.
         </p>
       </div>
     </section>
