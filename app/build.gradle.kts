@@ -53,9 +53,9 @@ kotlin {
 }
 
 dependencies {
-    implementation("io.ktor:ktor-server-core:3.6.1")
-    implementation("io.ktor:ktor-server-cio:3.6.1")
-    implementation("io.ktor:ktor-server-auth:3.6.1")
+    implementation("io.ktor:ktor-server-core:3.6.2")
+    implementation("io.ktor:ktor-server-cio:3.6.2")
+    implementation("io.ktor:ktor-server-auth:3.6.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }
