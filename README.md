@@ -2,6 +2,8 @@
 
 Tiny Kotlin app that turns the Sala TV's USB webcam into a LAN camera for Home Assistant: MJPEG over HTTP (Camera2 hands out JPEG frames, so the app never encodes video). Target device: TCL 55C725, Android 11, 2 GB RAM. Plan: [`docs/PLAN.md`](docs/PLAN.md). Device notes: [`docs/DEVICE.md`](docs/DEVICE.md).
 
+Plain HTTP is enough: the camera lives only on your local network, so there is no certificate to set up or renew.
+
 ## Status
 
 Done and live in Home Assistant (`camera.tv_sala_camera`, `switch.tv_sala_camera_enabled`). Layers 0-3 and the regression on the TV (Home, Spotify, YouTube, QuickBars banner and button, before and after a reboot) passed.
