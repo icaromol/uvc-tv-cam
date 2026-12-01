@@ -212,7 +212,19 @@ pre code {
 .brand-mark {
   width: 2rem;
   height: 2rem;
-  border-radius: 7px;
+  object-fit: contain;
+}
+
+.brand-mark-dark {
+  display: none;
+}
+
+[data-theme="dark"] .brand-mark-light {
+  display: none;
+}
+
+[data-theme="dark"] .brand-mark-dark {
+  display: inline-block;
 }
 
 .nav-list {

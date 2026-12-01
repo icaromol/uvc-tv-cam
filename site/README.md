@@ -10,6 +10,7 @@ no framework, no build step, no dependencies.
 | `index.html` | The page |
 | `styles.css` | Styles, light and dark theme |
 | `assets/banner.svg` | Banner used in the hero |
+| `assets/brand/` | Official UVC TV Cam logos (PNG) |
 | `assets/tv-screen.svg` | The three states of the TV screen |
 | `og.png` | Social preview image (1200x630) |
 | `favicon.svg` | Icon |
